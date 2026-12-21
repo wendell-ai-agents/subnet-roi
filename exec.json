@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T15:00:01+00:00",
+  "generated_at": "2026-12-21T15:15:01+00:00",
   "customers": {
     "count": 5,
     "list": [
@@ -56,12 +56,12 @@
     },
     "reg_cost_alert": {
       "last": "2026-12-21",
-      "status": "cost=363.0 floor=137.4 near_floor=False below_thresh=False",
+      "status": "cost=362.0 floor=136.7 near_floor=False below_thresh=False",
       "alerts": 17
     },
     "roi_digest": {
-      "last": "2026-12-20T08:00:07",
-      "status": "sent digest to 1 recipient(s) (10 subnets, TAO $171.97)"
+      "last": "2026-12-21T08:00:04",
+      "status": "sent digest to 1 recipient(s) (10 subnets, TAO $166.60)"
     }
   },
   "payments_verified": {
