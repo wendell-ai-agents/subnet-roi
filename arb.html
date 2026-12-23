@@ -68,6 +68,11 @@ a{ color:var(--accent); }
 .gatebox{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
 .badge.big{ font-size:13px; padding:6px 14px; border-radius:24px; }
 .paper-note{ font-size:12.5px; color:var(--muted); margin:10px 0 0; }
+.chart-wrap{ margin:14px 0 4px; }
+.chart-wrap svg{ width:100%; height:auto; display:block; }
+.chart-legend{ display:flex; gap:16px; font-size:12px; color:var(--muted); margin-top:6px; }
+.chart-legend .dot{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.chart-empty{ color:var(--muted); font-size:13px; padding:18px 0; }
 </style>
 <script>
 (function(){
@@ -131,6 +136,7 @@ function toggleTheme(){
       <span class="badge big off" id="gateBadge">⏳ gate not yet met</span>
       <span id="gateDetail" class="muted" style="font-size:13px"></span>
     </div>
+    <div class="chart-wrap" id="chartWrap"><div class="chart-empty">loading…</div></div>
     <div class="perf-grid" id="perfGrid">
       <div class="pstat"><div class="l">Net realized</div><div class="v" id="pf_realized">—</div><div class="s">paper bot, all fills</div></div>
       <div class="pstat"><div class="l">Round-trips</div><div class="v" id="pf_fills">—</div><div class="s">instant fills + closed staked positions</div></div>
@@ -234,6 +240,52 @@ function renderPerf(p){
   }
   const det=document.getElementById('gateDetail');
   det.textContent=(p.weeks!=null?p.weeks.toFixed(1)+'w / ':'—')+(p.n_fills!=null?p.n_fills+' / 30 trips':'')+' · '+(p.pushed_at?('updated '+p.pushed_at.replace('T',' ').slice(0,16)+' UTC'):'');
+  renderChart(p.series);
+}
+function renderChart(series){
+  const wrap=document.getElementById('chartWrap');
+  if(!series || !series.length){
+    wrap.innerHTML='<div class="chart-empty">No daily history yet — the chart appears once the paper bot has traded.</div>';
+    return;
+  }
+  const W=860, H=200, PL=44, PR=14, PT=12, PB=18;   // paddings
+  const iw=W-PL-PR, ih=H-PT-PB;
+  const nets=series.map(s=>s.net), cums=series.map(s=>s.cum);
+  const all=[...nets, ...cums, 0];
+  const min=Math.min(...all), max=Math.max(...all);
+  const span=(max-min)||1;
+  const y=v=>PT+ih-(v-min)/span*ih;
+  const x=i=>PL+i/(series.length-1||1)*iw;
+  const barW=Math.max(2, iw/series.length*0.6);
+  // gridlines: 4 horizontal, labels with $ sign
+  let g='';
+  for(let k=0;k<=4;k++){
+    const val=min+span*k/4, yy=y(val);
+    g+='<line x1="'+PL+'" y1="'+yy.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+yy.toFixed(1)+'" stroke="var(--border)" stroke-width="1"/>';
+    g+='<text x="'+(PL-5)+'" y="'+(yy+3.5).toFixed(1)+'" text-anchor="end" font-size="9.5" fill="var(--muted)">'+(val>=0?'$':'-$')+Math.abs(val).toFixed(0)+'</text>';
+  }
+  // zero line (emphasized)
+  if(min<0 && max>0){
+    const zy=y(0);
+    g+='<line x1="'+PL+'" y1="'+zy.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+zy.toFixed(1)+'" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3,3"/>';
+  }
+  // daily net bars (green win / red loss)
+  series.forEach((s,i)=>{
+    const cx=x(i), h=Math.abs(s.net)/span*ih;
+    const yy=s.net>=0 ? y(s.net) : y(0);
+    const col=s.net>=0 ? 'var(--good)' : 'var(--bad)';
+    g+='<rect x="'+(cx-barW/2).toFixed(1)+'" y="'+yy.toFixed(1)+'" width="'+barW.toFixed(1)+'" height="'+Math.max(h,0.6).toFixed(1)+'" fill="'+col+'" opacity="0.85"><title>'+s.date.replace('-',' · ')+' — net $'+s.net.toFixed(2)+' ('+s.n+' fills)</title></rect>';
+    // sparse x labels: max ~8
+    if(series.length<=8 || i%Math.ceil(series.length/8)===0){
+      g+='<text x="'+cx.toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle" font-size="9" fill="var(--muted)">'+s.date.slice(5)+'</text>';
+    }
+  });
+  // cumulative line
+  const pts=cums.map((c,i)=>((i? 'L':'M')+x(i).toFixed(1)+','+y(c).toFixed(1))).join('');
+  g+='<path d="'+pts+'" fill="none" stroke="var(--accent)" stroke-width="2"/>';
+  g+='<circle cx="'+x(series.length-1).toFixed(1)+'" cy="'+y(cums[cums.length-1]).toFixed(1)+'" r="3.5" fill="var(--accent)"><title>cumulative $'+cums[cums.length-1].toFixed(2)+'</title></circle>';
+  wrap.innerHTML = '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Paper bot daily net P&L bars and cumulative performance line">'+g+'</svg>'+
+    '<div class="chart-legend"><span><span class="dot" style="background:var(--good)"></span>daily net (win)</span><span><span class="dot" style="background:var(--bad)"></span>daily net (loss)</span><span><span class="dot" style="background:var(--accent)"></span>cumulative P&amp;L</span></div>';
 }
 
 async function buyResource(resource){
