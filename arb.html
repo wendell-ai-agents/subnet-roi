@@ -73,6 +73,17 @@ a{ color:var(--accent); }
 .chart-legend{ display:flex; gap:16px; font-size:12px; color:var(--muted); margin-top:6px; }
 .chart-legend .dot{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .chart-empty{ color:var(--muted); font-size:13px; padding:18px 0; }
+.trades-scroll{ overflow-x:auto; }
+table.pftable{ width:100%; border-collapse:collapse; font-size:12.5px; }
+.pftable th{ text-align:right; padding:6px 10px; border-bottom:1px solid var(--border); color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+.pftable th.l, .pftable td.l{ text-align:left; }
+.pftable td{ text-align:right; padding:5px 10px; border-bottom:1px solid var(--border); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pftable td.l{ white-space:normal; min-width:110px; }
+.pftable tr:hover td{ background:var(--rowhover,#eef2f8); }
+.pftable .pos{ color:var(--good); }
+.pftable .neg{ color:var(--bad); }
+.pftable .mono{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11.5px; }
+.trades-note{ font-size:12px; color:var(--muted); margin:8px 0 0; }
 </style>
 <script>
 (function(){
@@ -144,6 +155,18 @@ function toggleTheme(){
       <div class="pstat"><div class="l">Avg per fill</div><div class="v" id="pf_avg">—</div><div class="s">net USDC</div></div>
       <div class="pstat"><div class="l">Worst loss</div><div class="v" id="pf_worst">—</div><div class="s">vs 2× avg win guardrail</div></div>
       <div class="pstat"><div class="l">Benchmark</div><div class="v" id="pf_bench">—</div><div class="s">buy-and-hold wTAO, $10k paper stake</div></div>
+    </div>
+    <div style="margin-top:16px">
+      <div class="trades-scroll" id="tradesBox">
+        <table class="pftable">
+          <thead><tr>
+            <th class="l">Time (UTC)</th><th>Type</th><th class="l">Pair</th>
+            <th>Size</th><th>Gross</th><th>Gas</th><th>Net</th><th>Edge</th>
+          </tr></thead>
+          <tbody id="tradesBody"><tr><td colspan="8" class="l" style="color:var(--muted)">loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="trades-note" id="tradesNote"></p>
     </div>
     <p class="paper-note">The paper bot trades the same signals above with a simulated $10k balance — <strong>no real money</strong>. The Phase-5 gate (≥ 4 weeks, ≥ 30 round-trips, net &gt; 0, no loss &gt; 2× avg win) decides when this strategy is allowed to trade live with real funds.</p>
   </div>
@@ -241,6 +264,33 @@ function renderPerf(p){
   const det=document.getElementById('gateDetail');
   det.textContent=(p.weeks!=null?p.weeks.toFixed(1)+'w / ':'—')+(p.n_fills!=null?p.n_fills+' / 30 trips':'')+' · '+(p.pushed_at?('updated '+p.pushed_at.replace('T',' ').slice(0,16)+' UTC'):'');
   renderChart(p.series);
+  renderTrades(p.recent, p.n_fills);
+}
+const TYPE_LABEL={cex_dex:'CEX↔DEX',pool:'Pool',staked:'Staked',cross_pool:'Cross-pool'};
+function renderTrades(recent, totalFills){
+  const tb=document.getElementById('tradesBody');
+  if(!recent || !recent.length){
+    tb.innerHTML='<tr><td colspan="8" class="l" style="color:var(--muted)">No trades yet — the table fills in as the paper bot trades.</td></tr>';
+    return;
+  }
+  const rows=recent.map(t=>{
+    const net=t.net, cls=net>=0?'pos':'neg';
+    const ts=t.ts?String(t.ts).replace('T',' ').slice(0,16):'—';
+    const ty=TYPE_LABEL[t.type]||esc(t.type||'—');
+    return '<tr>'+
+      '<td class="l mono">'+esc(ts)+'</td>'+
+      '<td>'+ty+'</td>'+
+      '<td class="l mono">'+esc(t.pair||'—')+'</td>'+
+      '<td class="mono">'+(t.size_usd!=null?'$'+t.size_usd.toFixed(0):'—')+'</td>'+
+      '<td class="mono">'+(t.gross!=null?(t.gross>=0?'+':'')+'$'+t.gross.toFixed(2):'—')+'</td>'+
+      '<td class="mono">'+(t.gas!=null?'$'+t.gas.toFixed(2):'—')+'</td>'+
+      '<td class="mono '+cls+'">'+(net!=null?(net>=0?'+':'')+'$'+net.toFixed(2):'—')+'</td>'+
+      '<td class="mono">'+(t.edge_pct!=null?t.edge_pct.toFixed(2)+'%':'—')+'</td>'+
+    '</tr>';
+  }).join('');
+  tb.innerHTML=rows;
+  const note=document.getElementById('tradesNote');
+  note.textContent='Most recent '+recent.length+' fills of '+(totalFills!=null?totalFills:'—')+' total · net shown after gas · gross = edge before gas.';
 }
 function renderChart(series){
   const wrap=document.getElementById('chartWrap');
