@@ -60,6 +60,14 @@ a{ color:var(--accent); }
 .fam .d{ font-size:12.5px; color:var(--muted); }
 .spin{ display:inline-block; animation:spin 1s linear infinite; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
+.perf-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+.pstat{ background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+.pstat .l{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+.pstat .v{ font-size:18px; font-weight:800; margin-top:3px; font-variant-numeric:tabular-nums; }
+.pstat .s{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+.gatebox{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.badge.big{ font-size:13px; padding:6px 14px; border-radius:24px; }
+.paper-note{ font-size:12.5px; color:var(--muted); margin:10px 0 0; }
 </style>
 <script>
 (function(){
@@ -115,6 +123,23 @@ function toggleTheme(){
       <thead><tr><th>Pair</th><th>Family</th><th>Spread</th><th>z₁₈₀</th><th>Half-life</th><th>Signal</th></tr></thead>
       <tbody id="sigRows"><tr><td colspan="6" class="muted"><span class="spin">◌</span> loading…</td></tr></tbody>
     </table>
+  </div>
+
+  <h2>Performance — paper bot</h2>
+  <div class="panel">
+    <div class="gatebox" id="gateBox">
+      <span class="badge big off" id="gateBadge">⏳ gate not yet met</span>
+      <span id="gateDetail" class="muted" style="font-size:13px"></span>
+    </div>
+    <div class="perf-grid" id="perfGrid">
+      <div class="pstat"><div class="l">Net realized</div><div class="v" id="pf_realized">—</div><div class="s">paper bot, all fills</div></div>
+      <div class="pstat"><div class="l">Round-trips</div><div class="v" id="pf_fills">—</div><div class="s">instant fills + closed staked positions</div></div>
+      <div class="pstat"><div class="l">Hit rate</div><div class="v" id="pf_hit">—</div><div class="s">winning fills / total</div></div>
+      <div class="pstat"><div class="l">Avg per fill</div><div class="v" id="pf_avg">—</div><div class="s">net USDC</div></div>
+      <div class="pstat"><div class="l">Worst loss</div><div class="v" id="pf_worst">—</div><div class="s">vs 2× avg win guardrail</div></div>
+      <div class="pstat"><div class="l">Benchmark</div><div class="v" id="pf_bench">—</div><div class="s">buy-and-hold wTAO, $10k paper stake</div></div>
+    </div>
+    <p class="paper-note">The paper bot trades the same signals above with a simulated $10k balance — <strong>no real money</strong>. The Phase-5 gate (≥ 4 weeks, ≥ 30 round-trips, net &gt; 0, no loss &gt; 2× avg win) decides when this strategy is allowed to trade live with real funds.</p>
   </div>
 
   <h2>The four families we track</h2>
@@ -183,9 +208,32 @@ async function loadStats(){
       }).join('');
     }
     document.getElementById('staleList').textContent=(d.stale_pools&&d.stale_pools.length)?d.stale_pools.length+' flagged — '+d.stale_pools.slice(0,4).join(', ')+'…':'none right now';
+    renderPerf(d.performance);
   }catch(e){
     document.getElementById('sigRows').innerHTML='<tr><td colspan="6" class="muted">live feed unreachable ('+esc(e.message)+')</td></tr>';
   }
+}
+function money(x){ return (x==null)?'—':'$'+Number(x).toLocaleString(undefined,{maximumFractionDigits:2}); }
+function renderPerf(p){
+  if(!p){ return; }
+  const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
+  set('pf_realized', money(p.total_realized));
+  set('pf_fills', (p.n_fills==null?'—':String(p.n_fills)+' ('+(p.open_pos||0)+' open staked)'));
+  set('pf_hit', (p.hit_rate==null?'—':(p.hit_rate*100).toFixed(0)+'%'));
+  set('pf_avg', (p.avg_net==null?'—':(p.avg_net>=0?'+':'')+'$'+Number(p.avg_net).toFixed(2)));
+  set('pf_worst', money(p.worst_loss));
+  set('pf_bench', money(p.buy_hold_total));
+  const g=p.gate; if(!g) return;
+  const badge=document.getElementById('gateBadge');
+  if(g.passed){
+    badge.textContent='✅ GATE PASSED — eligible for live (≤ $200 on Base)';
+    badge.className='badge big on';
+  }else{
+    badge.textContent='⏳ gate not yet met';
+    badge.className='badge big off';
+  }
+  const det=document.getElementById('gateDetail');
+  det.textContent=(p.weeks!=null?p.weeks.toFixed(1)+'w / ':'—')+(p.n_fills!=null?p.n_fills+' / 30 trips':'')+' · '+(p.pushed_at?('updated '+p.pushed_at.replace('T',' ').slice(0,16)+' UTC'):'');
 }
 
 async function buyResource(resource){
