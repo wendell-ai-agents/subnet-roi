@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:15:01+00:00",
+  "generated_at": "2026-12-24T07:30:01+00:00",
   "customers": {
     "count": 5,
     "list": [
@@ -56,7 +56,7 @@
     },
     "reg_cost_alert": {
       "last": "2026-12-24",
-      "status": "alert sent: True",
+      "status": "cost=231.4 floor=138.4 near_floor=False below_thresh=False",
       "alerts": 19
     },
     "roi_digest": {
