@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T07:00:02+00:00",
+  "generated_at": "2027-01-01T07:15:01+00:00",
   "customers": {
     "count": 5,
     "list": [
@@ -55,9 +55,9 @@
       "nudges": 2
     },
     "reg_cost_alert": {
-      "last": "2026-12-31",
-      "status": "already alerted today (near_floor); skipping",
-      "alerts": 21
+      "last": "2027-01-01",
+      "status": "alert sent: True",
+      "alerts": 22
     },
     "roi_digest": {
       "last": "2026-12-26T08:00:04",
